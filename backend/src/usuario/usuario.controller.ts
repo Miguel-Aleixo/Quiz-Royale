@@ -82,7 +82,7 @@ export class UsuarioController {
     );
   }
 
-  // CRIAR ADMIN
+  // CRIAR ADMI
 
   @Post('/admin')
   @ApiOperation({
