@@ -83,8 +83,7 @@ export class UsuarioController {
   }
 
   // CRIAR ADMIN
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
+
   @Post('/admin')
   @ApiOperation({
     summary: 'Criar administrador',
