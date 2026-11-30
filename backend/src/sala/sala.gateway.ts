@@ -403,14 +403,12 @@ export class SalaGateway {
         throw new Error('Sala não encontrada.');
       }
 
-      // Somente o criador pode remover participantes.
       if (Number(sala.criadorId) !== Number(usuario.id)) {
         throw new Error(
           'Somente o criador da sala pode remover jogadores.',
         );
       }
 
-      // Não permite remover o próprio criador.
       if (Number(jogadorId) === Number(sala.criadorId)) {
         throw new Error(
           'Você não pode remover o criador da sala.',
@@ -434,7 +432,6 @@ export class SalaGateway {
         );
       }
 
-      // Remove o participante do banco de dados.
       await this.prisma.sala.update({
         where: {
           id: sala.id,
@@ -454,7 +451,6 @@ export class SalaGateway {
 
       const salaRoom = `sala:${codigo}`;
 
-      // Localiza todos os sockets desse jogador na sala.
       const socketsDaSala =
         await this.server.in(salaRoom).fetchSockets();
 
@@ -463,7 +459,6 @@ export class SalaGateway {
           Number(socketJogador.data.usuarioId) === jogadorId,
       );
 
-      // Avisa o jogador removido e retira seus sockets da sala.
       for (const socketJogador of socketsJogador) {
         socketJogador.emit('jogador_removido', {
           codigo,
@@ -473,7 +468,6 @@ export class SalaGateway {
         await socketJogador.leave(salaRoom);
       }
 
-      // Busca a sala atualizada.
       const salaAtualizada = await this.prisma.sala.findUnique({
         where: {
           id: sala.id,

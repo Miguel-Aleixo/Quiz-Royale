@@ -166,7 +166,6 @@ export class PerguntaService {
 
       const alternativaIds = alternativas.map((item) => item.id);
 
-      // Evita deixar respostas órfãs, caso existam registros antigos.
       const respostas = await tx.resposta.count({
         where: {
           alternativaId: { in: alternativaIds },

@@ -10,22 +10,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 
-// ======================================================
 // CONFIGURAÇÃO DO GATEWAY
-// ======================================================
-
-/**
- * Gateway responsável pelo gerenciamento da presença
- * dos usuários conectados à plataforma.
- *
- * Evento emitido:
- * - jogadores_online
- *
- * Autenticação:
- * - JWT enviado pelo handshake.auth.token
- * - Cookie de autenticação "token"
- */
-
 @WebSocketGateway({
   cors: {
     origin: process.env.FRONTEND_URL,
@@ -45,17 +30,7 @@ export class UsuarioGateway
     private readonly jwtService: JwtService,
   ) {}
 
-  // ======================================================
   // CONEXÃO DO USUÁRIO
-  // ======================================================
-
-  /**
-   * Executado quando um cliente estabelece conexão
-   * com o servidor Socket.IO.
-   *
-   * Valida o JWT e registra o identificador do usuário
-   * nos dados da conexão.
-   */
   async handleConnection(client: Socket): Promise<void> {
     try {
       const token =
@@ -105,35 +80,12 @@ export class UsuarioGateway
     }
   }
 
-  // ======================================================
   // DESCONEXÃO DO USUÁRIO
-  // ======================================================
-
-  /**
-   * Executado quando um cliente encerra a conexão.
-   *
-   * Atualiza a quantidade de jogadores online.
-   */
   async handleDisconnect(): Promise<void> {
     await this.emitirJogadoresOnline();
   }
 
-  // ======================================================
   // EMITIR JOGADORES ONLINE
-  // ======================================================
-
-  /**
-   * Consulta as conexões ativas e contabiliza
-   * os usuários únicos conectados.
-   *
-   * Evento:
-   * jogadores_online
-   *
-   * Estrutura emitida:
-   * {
-   *   total: number
-   * }
-   */
   private async emitirJogadoresOnline(): Promise<void> {
     const sockets = await this.server.fetchSockets();
 
@@ -157,14 +109,7 @@ export class UsuarioGateway
     });
   }
 
-  // ======================================================
   // EXTRAIR TOKEN DO COOKIE
-  // ======================================================
-
-  /**
-   * Obtém o JWT presente no cookie "token"
-   * enviado durante o handshake do Socket.IO.
-   */
   private obterTokenDoCookie(
     client: Socket,
   ): string | undefined {

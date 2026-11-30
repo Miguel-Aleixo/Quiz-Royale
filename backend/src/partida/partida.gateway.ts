@@ -20,10 +20,8 @@ import { UsuarioService } from '../usuario/usuario.service';
 interface RodadaState {
   rodadaAtual: number;
 
-  /** ID real da rodada ativa no banco. */
   rodadaIdAtual: number | null;
 
-  /** Bloqueia dois envios simultâneos do mesmo usuário. */
   respostasEmProcessamento: Set<number>;
 
   timer: NodeJS.Timeout | null;
@@ -284,11 +282,6 @@ export class PartidaGateway {
         `partida:${codigo}`,
       );
 
-      /*
-       * Jogador eliminado pode reconectar,
-       * mas não recebe novas perguntas.
-       */
-
       if (jogador.eliminado) {
         const classificacao =
           await this.obterClassificacaoAtual(
@@ -368,11 +361,6 @@ export class PartidaGateway {
 
         return;
       }
-
-      /*
-       * Se a partida estiver sendo finalizada,
-       * não envia uma nova pergunta.
-       */
 
       if (estado.finalizando) {
         return;
@@ -499,7 +487,6 @@ export class PartidaGateway {
       return;
     }
 
-    // Não use índice/ordem para validar respostas: o ID do banco é a fonte oficial.
     estado.rodadaIdAtual = rodada.id;
 
     if (estado.timer) {
@@ -564,10 +551,6 @@ export class PartidaGateway {
     estado.jogadoresQueResponderam =
       new Set<number>();
 
-    /*
-     * O servidor define exatamente quando
-     * a rodada começa e termina.
-     */
 
     estado.iniciadaEm =
       Date.now();
@@ -582,11 +565,6 @@ export class PartidaGateway {
           `partida:${codigo}`,
         )
         .fetchSockets();
-
-    /*
-     * Enviar pergunta somente
-     * para jogadores ativos.
-     */
 
     for (
       const socket of sockets
@@ -728,7 +706,6 @@ export class PartidaGateway {
         return;
       }
 
-      // Recusa eventos atrasados da pergunta anterior.
       if (
         estado.rodadaIdAtual === null ||
         Number(data.rodadaId) !== estado.rodadaIdAtual
@@ -736,7 +713,6 @@ export class PartidaGateway {
         throw new BadRequestException('Essa não é a rodada atual.');
       }
 
-      // Impede dois cliques/eventos simultâneos do mesmo usuário.
       const usuarioIdNumerico = Number(usuarioId);
       if (estado.respostasEmProcessamento.has(usuarioIdNumerico)) {
         throw new BadRequestException('Sua resposta está sendo processada.');
@@ -744,10 +720,6 @@ export class PartidaGateway {
       estado.respostasEmProcessamento.add(usuarioIdNumerico);
       codigoComBloqueio = codigo;
       usuarioComBloqueio = usuarioIdNumerico;
-
-      /*
-       * VALIDAR PRAZO NO SERVIDOR
-       */
 
       const agora =
         Date.now();
@@ -762,11 +734,6 @@ export class PartidaGateway {
 
         return;
       }
-
-      /*
-       * O servidor é a fonte oficial
-       * do tempo de resposta.
-       */
 
       const tempoRespostaServidor =
         Math.max(
@@ -873,10 +840,6 @@ export class PartidaGateway {
         );
       }
 
-      /*
-       * IMPEDIR RESPOSTA DUPLICADA
-       */
-
       if (estado.jogadoresQueResponderam.has(jogador.id)) {
         throw new BadRequestException('Você já respondeu essa pergunta.');
       }
@@ -899,13 +862,6 @@ export class PartidaGateway {
           'Você já respondeu essa pergunta.',
         );
       }
-
-      /*
-       * REGISTRAR RESPOSTA
-       *
-       * O tempo enviado pelo frontend NÃO é usado.
-       * O servidor calcula o tempo.
-       */
 
       if (
         estado.rodadaIdAtual !== rodada.id ||
@@ -945,10 +901,6 @@ export class PartidaGateway {
 
       const correta =
         resposta.alternativa.correta;
-
-      /*
-       * ELIMINAÇÃO POR ERRO
-       */
 
       if (!correta) {
         await this.prisma.jogador.update({
@@ -1040,15 +992,6 @@ export class PartidaGateway {
             !correta,
         },
       );
-
-      /*
-       * A partida somente termina:
-       *
-       * - quando todos os jogadores ativos
-       *   forem eliminados;
-       *
-       * - quando terminar a última rodada.
-       */
 
       await this.verificarFimRodada(
         codigo,
@@ -1277,10 +1220,6 @@ export class PartidaGateway {
     });
 
     if (!rodadaVerificada) return;
-
-    /*
-     * Somente jogadores ativos contam.
-     */
 
     const jogadores =
       await this.prisma.jogador.findMany({
@@ -1521,14 +1460,6 @@ export class PartidaGateway {
         },
       );
 
-    /*
-     * RANKING
-     *
-     * 1. Mais acertos
-     * 2. Menor tempo total
-     * 3. Menor ID
-     */
-
     jogadoresComEstatisticas.sort(
       (a, b) => {
         if (
@@ -1557,10 +1488,6 @@ export class PartidaGateway {
         );
       },
     );
-
-    /*
-     * ATRIBUIR POSIÇÕES
-     */
 
     for (
       let index = 0;
@@ -1615,11 +1542,6 @@ export class PartidaGateway {
       const posicao =
         index + 1;
 
-      /*
-       * Criador participa do ranking,
-       * mas não recebe pontos permanentes.
-       */
-
       const pontosGanhos =
         sala.criadorId ===
           jogador.usuario.id
@@ -1649,10 +1571,6 @@ export class PartidaGateway {
             patenteId: true,
           },
         });
-
-      /*
-       * Recalcular patente.
-       */
 
       const novaPatente =
         await this.prisma.patente.findFirst({
@@ -1722,10 +1640,6 @@ export class PartidaGateway {
       ranking,
     );
 
-    /*
-     * FINALIZAR SALA
-     */
-
     await this.prisma.sala.update({
       where: {
         id: salaId,
@@ -1737,10 +1651,6 @@ export class PartidaGateway {
         finalizadaEm: new Date(),
       },
     });
-
-    /*
-     * ENVIAR RESULTADO
-     */
 
     this.server
       .to(`partida:${codigo}`)
@@ -1858,10 +1768,6 @@ export class PartidaGateway {
           usuarioId: true,
         },
       });
-
-    /*
-     * ELIMINAR QUEM NÃO RESPONDEU
-     */
 
     const rodadaAtual =
       rodadas[
@@ -2007,10 +1913,6 @@ export class PartidaGateway {
       }
     }
 
-    /*
-     * VERIFICAR JOGADORES RESTANTES
-     */
-
     const jogadoresAtivosDepois =
       await this.prisma.jogador.findMany({
         where: {
@@ -2042,10 +1944,6 @@ export class PartidaGateway {
       return;
     }
 
-    /*
-     * ÚLTIMA RODADA
-     */
-
     if (
       estado.rodadaAtual >=
       rodadas.length - 1
@@ -2065,10 +1963,6 @@ export class PartidaGateway {
     console.log(
       `Partida ${codigo}: ${jogadoresAtivosDepois.length} jogador(es) ativo(s).`,
     );
-
-    /*
-     * PRÓXIMA RODADA
-     */
 
     estado.rodadaAtual++;
     estado.rodadaIdAtual = null;
@@ -2098,11 +1992,6 @@ export class PartidaGateway {
       `Partida ${codigo} avançando para a rodada ${estado.rodadaAtual + 1
       }.`,
     );
-
-    /*
-     * Esperar 2 segundos para
-     * mostrar o resultado.
-     */
 
     setTimeout(
       async () => {

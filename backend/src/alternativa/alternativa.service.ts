@@ -108,7 +108,6 @@ export class AlternativaService {
       throw new NotFoundException('Alternativa não encontrada.');
     }
 
-    // Não permite mover uma alternativa para outra pergunta.
     if (
       dto.perguntaId !== undefined &&
       dto.perguntaId !== alternativa.perguntaId
